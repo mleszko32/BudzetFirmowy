@@ -633,12 +633,16 @@ function renderFinancesList() {
     financeListContainer.innerHTML = '';
     let totalCompanyMoney = 0;
     let hasVisibleItems = false;
+
+    // 1. Pobranie wybranego miesiąca i roku z filtrów na stronie
+    const selectedMonth = parseInt(document.getElementById('finance-month').value, 10);
+    const selectedYear = parseInt(document.getElementById('finance-year').value, 10);
     
     if (lastFinancesSnapshot.empty) {
         financeListContainer.innerHTML = '<p style="color: #718096; font-size: 14px;">Brak operacji finansowych.</p>';
         if (companyTotalBalanceEl) companyTotalBalanceEl.textContent = '0.00 zł';
         currentCompanyTotal = 0; 
-        updateProjectedBalance(); 
+        if(typeof updateProjectedBalance === 'function') updateProjectedBalance(); 
         return;
     }
 
@@ -650,16 +654,20 @@ function renderFinancesList() {
         data.id = firestoreDoc.id;
         const dateObj = data.createdAt ? data.createdAt.toDate() : new Date();
         
+        // 2. Stan głównej kasy liczymy ZAWSZE dla wszystkich operacji (cała historia)
         if (data.type === 'income') totalCompanyMoney += data.amount;
         else totalCompanyMoney -= data.amount;
         
+        // 3. Filtrowanie przyciskami (Wpływy / Koszty)
         if (currentFinanceFilter === 'income' && data.type !== 'income') return;
         if (currentFinanceFilter === 'expense' && data.type !== 'expense') return;
         if (currentFinanceFilter === 'salary' && data.type !== 'withdrawal') return;
         
+        // 4. NOWOŚĆ: Filtrowanie widoku listy po wybranym miesiącu i roku
+        if (dateObj.getMonth() !== selectedMonth || dateObj.getFullYear() !== selectedYear) return;
+        
         hasVisibleItems = true;
 
-        // Jeśli to wpis z AI ze stempelkiem paczki -> wrzucamy do wirtualnego folderu
         if (data.batchId) {
             if (!groups[data.batchId]) {
                 groups[data.batchId] = {
@@ -678,7 +686,6 @@ function renderFinancesList() {
             groups[data.batchId].amount += data.amount;
             groups[data.batchId].subItems.push(data);
         } else {
-            // Zwykły wpis (z palca)
             data.isGroup = false;
             data.createdAtDate = dateObj;
             itemsToRender.push(data);
@@ -686,10 +693,9 @@ function renderFinancesList() {
     });
 
     if (!hasVisibleItems) {
-        financeListContainer.innerHTML = '<p style="color: #718096; font-size: 14px;">Brak operacji dla wybranego filtru.</p>';
+        financeListContainer.innerHTML = '<p style="color: #718096; font-size: 14px;">Brak operacji w wybranym miesiącu.</p>';
     }
 
-    // Malowanie kafelków
     itemsToRender.forEach((item) => {
         const li = document.createElement('li');
         li.classList.add('expense-item');
@@ -723,7 +729,6 @@ function renderFinancesList() {
                 </div>
             `;
         } else {
-            // Stare renderowanie dla pojedynczych wpisów
             let typeLabel = '';
             let amountColor = '';
             let sign = '';
@@ -753,7 +758,7 @@ function renderFinancesList() {
 
     if (companyTotalBalanceEl) companyTotalBalanceEl.textContent = `${totalCompanyMoney.toFixed(2)} zł`;
     currentCompanyTotal = totalCompanyMoney;
-    updateProjectedBalance(); 
+    if(typeof updateProjectedBalance === 'function') updateProjectedBalance(); 
 }
 
 const filterButtons = document.querySelectorAll('.filter-btn');
