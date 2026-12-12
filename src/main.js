@@ -628,6 +628,85 @@ if (trancheForm) {
     });
 }
 
+// --- POMOCNICZE FUNKCJE CSV ---
+const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvNum = (n) => (Number(n) || 0).toFixed(2).replace('.', ',');
+function downloadCsv(lines, filename) {
+    // BOM + średniki, żeby Excel poprawnie czytał polskie znaki i kolumny
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+
+// --- EKSPORT DO CSV (wybrany miesiąc i rok) ---
+function exportFinancesToCsv() {
+    if (!lastFinancesSnapshot || lastFinancesSnapshot.empty) { alert('Brak operacji do eksportu.'); return; }
+    const month = parseInt(monthSelect.value, 10);
+    const year = parseInt(yearSelect.value, 10);
+    const typeNames = { income: 'Wpływ', expense: 'Koszt', withdrawal: 'Wypłata' };
+    const esc = csvEscape;
+    const rows = [];
+    lastFinancesSnapshot.forEach((d) => {
+        const data = d.data();
+        const date = data.createdAt ? data.createdAt.toDate() : new Date();
+        if (date.getMonth() !== month || date.getFullYear() !== year) return;
+        rows.push({ date, data });
+    });
+    if (rows.length === 0) { alert('Brak operacji w wybranym miesiącu.'); return; }
+    rows.sort((a, b) => a.date - b.date);
+    const lines = [['Data', 'Rodzaj', 'Kategoria', 'Opis', 'Kwota (zł)'].map(esc).join(';')];
+    let sum = 0;
+    rows.forEach(({ date, data }) => {
+        const amount = Number(data.amount) || 0;
+        sum += data.type === 'income' ? amount : -amount;
+        lines.push([
+            date.toLocaleDateString('pl-PL'),
+            typeNames[data.type] || data.type,
+            data.category || '',
+            data.desc || '',
+            (data.type === 'income' ? amount : -amount).toFixed(2).replace('.', ',')
+        ].map(esc).join(';'));
+    });
+    lines.push(['', '', '', 'SUMA', sum.toFixed(2).replace('.', ',')].map(esc).join(';'));
+    downloadCsv(lines, `finanse-${year}-${String(month + 1).padStart(2, '0')}.csv`);
+}
+document.getElementById('btn-export-csv')?.addEventListener('click', exportFinancesToCsv);
+
+// --- EKSPORT ZLECEŃ DO CSV (wszystkie zlecenia: aktywne i archiwum) ---
+async function exportProjectsToCsv() {
+    try {
+        const snap = await getDocs(query(collection(db, "projects"), orderBy("createdAt", "desc")));
+        if (snap.empty) { alert('Brak zleceń do eksportu.'); return; }
+        const header = ['Zlecenie', 'Status', 'Data utworzenia', 'Wartość zlecenia', 'Wpłacono', 'Do dopłaty', 'Wydatki na materiały', 'Szacowany zysk'];
+        const lines = [header.map(csvEscape).join(';')];
+        const sums = [0, 0, 0, 0, 0];
+        for (const d of snap.docs) {
+            const p = d.data();
+            const expSnap = await getDocs(collection(db, "projects", d.id, "expenses"));
+            let expenses = 0;
+            expSnap.forEach(e => expenses += Number(e.data().cost) || 0);
+            const total = Number(p.total) || 0;
+            const deposit = Number(p.deposit) || 0;
+            const vals = [total, deposit, total - deposit, expenses, total - expenses];
+            vals.forEach((v, i) => sums[i] += v);
+            const created = p.createdAt && p.createdAt.toDate ? p.createdAt.toDate().toLocaleDateString('pl-PL') : '';
+            lines.push([p.name, p.status === 'archived' ? 'Archiwum' : 'Aktywne', created, ...vals.map(csvNum)].map(csvEscape).join(';'));
+        }
+        lines.push(['SUMA', '', '', ...sums.map(csvNum)].map(csvEscape).join(';'));
+        downloadCsv(lines, `zlecenia-${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (error) {
+        console.error(error);
+        alert('Nie udało się wyeksportować zleceń.');
+    }
+}
+document.getElementById('btn-export-projects-csv')?.addEventListener('click', exportProjectsToCsv);
+
 function renderFinancesList() {
     if (!lastFinancesSnapshot || !financeListContainer) return;
     financeListContainer.innerHTML = '';

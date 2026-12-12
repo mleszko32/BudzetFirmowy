@@ -64,7 +64,10 @@
         </section>
 
         <section>
-          <h2>Aktywne projekty</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+            <h2 style="margin: 0;">Aktywne projekty</h2>
+            <button type="button" id="btn-export-projects-csv" class="btn" style="padding: 8px 14px; border: 1px solid var(--border-color); border-radius: var(--radius); background: white; cursor: pointer; font-weight: bold;">⬇️ Eksport zleceń CSV</button>
+          </div>
           <div class="projects-grid" id="projects-list-container">
             <p>Ładowanie zleceń...</p>
           </div>
@@ -188,6 +191,7 @@
               <option value="2024">2024</option><option value="2025">2025</option><option value="2026">2026</option>
               <option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option>
             </select>
+            <button type="button" id="btn-export-csv" class="btn" style="padding: 8px 14px; border: 1px solid var(--border-color); border-radius: var(--radius); background: white; cursor: pointer; font-weight: bold;">⬇️ Eksport CSV</button>
           </div>
         </div>
 
