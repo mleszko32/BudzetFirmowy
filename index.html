@@ -64,7 +64,10 @@
         </section>
 
         <section>
-          <h2>Aktywne projekty</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+            <h2 style="margin: 0;">Aktywne projekty</h2>
+            <button type="button" id="btn-export-projects-csv" class="btn" style="padding: 8px 14px; border: 1px solid var(--border-color); border-radius: var(--radius); background: white; cursor: pointer; font-weight: bold;">⬇️ Eksport zleceń CSV</button>
+          </div>
           <div class="projects-grid" id="projects-list-container">
             <p>Ładowanie zleceń...</p>
           </div>
